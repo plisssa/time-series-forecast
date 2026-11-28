@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+data/
+results/backtest_*.csv
+*.zip
+.DS_Store
