@@ -1,0 +1,25 @@
+{
+  "model": "MLP L",
+  "components": [
+    "MLP L"
+  ],
+  "ensembles": {
+    "Ансамбль: лучшие по группам": [
+      "Drift",
+      "Theta",
+      "MLP L"
+    ],
+    "Ансамбль: лучшие ML-семейства": [
+      "Ridge L",
+      "RF L",
+      "HGB L",
+      "MLP L"
+    ],
+    "Ансамбль: топ-3": [
+      "MLP L",
+      "MLP LM",
+      "MLP LMV"
+    ]
+  },
+  "rank_spearman_mean": 0.46642246642246643
+}
