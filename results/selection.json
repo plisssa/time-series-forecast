@@ -1,8 +1,10 @@
 {
-  "model": "MLP L",
+  "model": "Ансамбль: два лучших ML-семейства ×1.6",
   "components": [
-    "MLP L"
+    "MLP L",
+    "kNN L"
   ],
+  "gain": 1.6,
   "ensembles": {
     "Ансамбль: лучшие по группам": [
       "Drift",
@@ -13,7 +15,12 @@
       "Ridge L EWMA",
       "RF L",
       "HGB L",
-      "MLP L"
+      "MLP L",
+      "kNN L"
+    ],
+    "Ансамбль: два лучших ML-семейства": [
+      "MLP L",
+      "kNN L"
     ],
     "Ансамбль: топ-3": [
       "MLP L",
@@ -21,5 +28,5 @@
       "MLP L EWMA"
     ]
   },
-  "rank_spearman_mean": 0.44120967741935485
+  "rank_spearman_mean": 0.5485199485199486
 }

@@ -8,11 +8,12 @@ from evaluate import read_series
 from models import ensemble
 
 # Выбрано в research/compare.py по среднему R отсечек 1–4 (results/selection.json).
-FINAL = ['MLP L']
+FINAL = ['MLP L', 'kNN L']
+GAIN = 1.6
 
 
 def forecast(y, horizon):
-    return ensemble(FINAL)(np.asarray(y, dtype=float), horizon)
+    return ensemble(FINAL, GAIN)(np.asarray(y, dtype=float), horizon)
 
 
 def main():

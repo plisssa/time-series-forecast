@@ -1,11 +1,13 @@
 """Этапы 8–9: интервальный прогноз по эмпирическим квантилям h-шаговых изменений train."""
+import json
+
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
 from features import origins
 from research.common import BLUE, GREY, ORANGE, RESULTS, save, series_from_args
-from solution import FINAL, forecast
+from solution import forecast
 from validation import CUTOFFS, HORIZON
 
 LEVELS = {'80%': (0.10, 0.90), '95%': (0.025, 0.975)}
@@ -27,12 +29,13 @@ def pinball(y, q, tau):
 def main():
     _, t, y = series_from_args(__doc__)
     pred = pd.read_csv(RESULTS.parent / 'validation_predictions.csv')
+    final = json.loads((RESULTS / 'selection.json').read_text())['model']
     probs = sorted({p for pair in LEVELS.values() for p in pair})
     rows = []
     for window in (None, RECENT):
         for cutoff in CUTOFFS:
             train, truth = y[:cutoff], y[cutoff:cutoff + HORIZON]
-            point = pred[(pred['model'] == FINAL[0]) & (pred['origin'] == cutoff)]['y_pred'].to_numpy()
+            point = pred[(pred['model'] == final) & (pred['origin'] == cutoff)]['y_pred'].to_numpy()
             q = dict(zip(probs, increment_quantiles(train[-window if window else 0:], HORIZON, probs)))
             row = {'история': f'последние {window}' if window else 'вся', 'отсечка': cutoff}
             for level, (lo, hi) in LEVELS.items():
@@ -57,7 +60,7 @@ def main():
     ax.plot(t[-3000:], y[-3000:], color=GREY, lw=0.6, label='train')
     for level, (lo, hi) in LEVELS.items():
         ax.fill_between(future, point + q[lo], point + q[hi], color=BLUE, alpha=0.15, label=level)
-    ax.plot(future, point, color=ORANGE, lw=1.5, label=f'прогноз: {" + ".join(FINAL)}')
+    ax.plot(future, point, color=ORANGE, lw=1.5, label=f'прогноз: {final}')
     ax.plot(future, np.full(HORIZON, y[-1]), color=GREY, ls='--', lw=1, label='naive')
     ax.set(xlabel='t', ylabel='y')
     ax.legend(fontsize=8, ncol=3, loc='lower left')

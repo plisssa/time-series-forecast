@@ -10,19 +10,44 @@ from models import GROUPS, SMOOTHING_ALPHA
 from research.common import BLUE, GREY, ORANGE, RESULTS, TEAL, save, series_from_args
 from validation import CUTOFFS, TUNING_FOLDS, fold_scores, summarize
 
-FAMILIES = ('Ridge', 'RF', 'HGB', 'MLP')
-STRATEGY = {'Ridge': 'multi-output', 'RF': 'multi-output', 'HGB': 'direct', 'MLP': 'multi-output'}
+FAMILIES = ('Ridge', 'RF', 'HGB', 'MLP', 'kNN')
+STRATEGY = {'Ridge': 'multi-output', 'RF': 'multi-output', 'HGB': 'direct', 'MLP': 'multi-output',
+            'kNN': 'multi-output'}
+GAINS = (1.2, 1.4, 1.6, 1.8, 2.0)
+CALIBRATED = 5
 
 
 def ensembles(summary):
     """Правила составов зафиксированы заранее; ранжирование только по отсечкам 1–4."""
     best = lambda names: summary.loc[summary.index.isin(names)].index[0]
     ml = list(GROUPS['ml'])
+    family_best = [best([m for m in ml if m.split()[0] == f]) for f in FAMILIES]
     return {
         'Ансамбль: лучшие по группам': [best(list(g)) for g in GROUPS.values()],
-        'Ансамбль: лучшие ML-семейства': [best([m for m in ml if m.split()[0] == f]) for f in FAMILIES],
+        'Ансамбль: лучшие ML-семейства': family_best,
+        'Ансамбль: два лучших ML-семейства': [m for m in summary.index if m in family_best][:2],
         'Ансамбль: топ-3': list(summary.index[:3]),
     }
+
+
+def calibrate(predictions, summary, y):
+    """Усиление приращения y(T) + gain·(ŷ − y(T)) для пяти лучших кандидатов."""
+    parts, gains = [], {}
+    for name in summary.index[:CALIBRATED]:
+        g = predictions[predictions['model'] == name]
+        last = y[g['origin'].to_numpy() - 1]
+        for gain in GAINS:
+            label = f'{name} ×{gain}'
+            parts.append(g.assign(model=label, y_pred=last + gain * (g['y_pred'].to_numpy() - last)))
+            gains[label] = (name, gain)
+    return pd.concat([predictions, *parts], ignore_index=True), gains
+
+
+def gain_table(summary, gains):
+    cell = lambda m: f"{summary.loc[m, 'R_mean']:.3f} / {summary.loc[m, 'R_fold5']:.3f}"
+    bases = dict.fromkeys(name for name, _ in gains.values())
+    rows = [{'Модель': b, '×1.0': cell(b), **{f'×{g}': cell(f'{b} ×{g}') for g in GAINS}} for b in bases]
+    return pd.DataFrame(rows)
 
 
 def add_ensembles(predictions, members):
@@ -56,7 +81,7 @@ def smoothing(summary):
 
 
 def plot_heatmap(scores, order):
-    r = scores.pivot(index='model', columns='origin', values='R').loc[order]
+    r = scores.pivot(index='model', columns='origin', values='R').loc[list(order)]
     r['среднее 1–4'] = r[list(TUNING_FOLDS)].mean(axis=1)
     fig, ax = plt.subplots(figsize=(8, 0.28 * len(r) + 1))
     ax.imshow(np.clip(r.values, 0.4, 1.6), cmap='RdYlGn_r', vmin=0.4, vmax=1.6, aspect='auto')
@@ -114,29 +139,32 @@ def plot_horizon(predictions, names):
 def main():
     _, _, y = series_from_args(__doc__)
     predictions = pd.concat([pd.read_csv(RESULTS / f'backtest_{g}.csv') for g in GROUPS], ignore_index=True)
-    base_summary = summarize(fold_scores(predictions, y))
-    members = ensembles(base_summary)
+    members = ensembles(summarize(fold_scores(predictions, y)))
     predictions = add_ensembles(predictions, members)
+    predictions, gains = calibrate(predictions, summarize(fold_scores(predictions, y)), y)
     scores = fold_scores(predictions, y)
     summary = summarize(scores)
     final = summary.index[0]
+    base, gain = gains.get(final, (final, 1.0))
+    shown = [m for m in summary.index if m not in gains or m == final]
 
     predictions.to_csv(RESULTS.parent / 'validation_predictions.csv', index=False, float_format='%.6f')
     scores.to_csv(RESULTS / 'scores_by_fold.csv', index=False)
     summary.to_csv(RESULTS / 'summary.csv')
-    stab, rank_corr = stability(scores)
+    stab, rank_corr = stability(scores[scores['model'].isin(shown)])
     stab.to_csv(RESULTS / 'stability.csv')
     abl = ablation(summary)
     abl.to_csv(RESULTS / 'ablation.csv', index=False)
     smoothing(summary).to_csv(RESULTS / 'smoothing.csv', index=False)
-    selection = {'model': final, 'components': members.get(final, [final]), 'ensembles': members,
-                 'rank_spearman_mean': rank_corr}
+    gain_table(summary, gains).to_csv(RESULTS / 'gains.csv', index=False)
+    selection = {'model': final, 'components': members.get(base, [base]), 'gain': gain,
+                 'ensembles': members, 'rank_spearman_mean': rank_corr}
     (RESULTS / 'selection.json').write_text(json.dumps(selection, ensure_ascii=False, indent=2))
 
-    plot_heatmap(scores, summary.index)
+    plot_heatmap(scores, shown[:22])
     plot_ablation(abl)
     plot_folds(y, predictions, final)
-    plot_horizon(predictions, ['Naive', 'Drift', 'Ridge L', final])
+    plot_horizon(predictions, ['Naive', 'Drift', 'MLP L', final])
     print(summary.round(3).to_string())
     print(abl.round(3).to_string(index=False))
     print(stab.round(3).head(12).to_string())

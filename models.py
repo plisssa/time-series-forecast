@@ -8,6 +8,7 @@ import pandas as pd
 from sklearn.compose import TransformedTargetRegressor
 from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegressor
 from sklearn.linear_model import Ridge
+from sklearn.neighbors import KNeighborsRegressor
 from sklearn.neural_network import MLPRegressor
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
@@ -101,11 +102,17 @@ def mlp(seed=SEED):
     return TransformedTargetRegressor(make_pipeline(StandardScaler(), net), transformer=StandardScaler())
 
 
-def ml(regressor, groups, strategy):
+def knn():
+    """Прогноз как среднее будущих приращений 1000 самых похожих прошлых состояний."""
+    return make_pipeline(StandardScaler(), KNeighborsRegressor(n_neighbors=1000))
+
+
+def ml(regressor, groups, strategy, step=10):
     def forecast(y, horizon):
         if strategy == 'recursive':
             return recursive_forecast(y, horizon, regressor(), groups)
-        return quiet(lambda: grid_forecast(y, horizon, regressor(), groups, direct=strategy == 'direct'))
+        return quiet(lambda: grid_forecast(y, horizon, regressor(), groups,
+                                           direct=strategy == 'direct', step=step))
     return forecast
 
 
@@ -113,9 +120,14 @@ def average(forecasters):
     return lambda y, horizon: np.mean([f(y, horizon) for f in forecasters], axis=0)
 
 
+def amplified(forecaster, gain):
+    """Усиление прогнозного приращения: y(T) + gain·(ŷ − y(T))."""
+    return lambda y, horizon: y[-1] + gain * (np.asarray(forecaster(y, horizon)) - y[-1])
+
+
 def mlp_bag(groups, n=5):
     """Среднее пяти сетей с разными seed: разброс одной сети по seed велик."""
-    return average([ml(partial(mlp, seed=SEED + k), groups, 'multioutput') for k in range(n)])
+    return average([ml(partial(mlp, seed=SEED + k), groups, 'multioutput', step=5) for k in range(n)])
 
 
 GROUPS = {
@@ -133,6 +145,7 @@ GROUPS = {
         **{f'RF {k}': ml(forest, g, 'multioutput') for k, g in FEATURE_SETS.items()},
         **{f'HGB {k}': ml(boosting, g, 'direct') for k, g in FEATURE_SETS.items()},
         **{f'MLP {k}': mlp_bag(g) for k, g in FEATURE_SETS.items()},
+        **{f'kNN {k}': ml(knn, g, 'multioutput', step=1) for k, g in FEATURE_SETS.items()},
         'Ridge recursive L': ml(ridge, FEATURE_SETS['L'], 'recursive'),
         'HGB recursive L': ml(boosting, FEATURE_SETS['L'], 'recursive'),
         'Ridge L EWMA': smoothed(ml(ridge, FEATURE_SETS['L'], 'multioutput'), SMOOTHING_ALPHA),
@@ -142,5 +155,5 @@ GROUPS = {
 MODELS = {name: f for group in GROUPS.values() for name, f in group.items()}
 
 
-def ensemble(names):
-    return average([MODELS[n] for n in names])
+def ensemble(names, gain=1.0):
+    return amplified(average([MODELS[n] for n in names]), gain)

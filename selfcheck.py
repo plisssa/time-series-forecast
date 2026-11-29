@@ -11,7 +11,7 @@ import pandas as pd
 
 from evaluate import read_series
 from features import FEATURE_SETS, HISTORY, make_features
-from solution import FINAL
+from solution import FINAL, GAIN
 from validation import CUTOFFS, HORIZON
 
 ROOT = Path(__file__).resolve().parent
@@ -46,7 +46,7 @@ def main():
     data = pd.read_csv(args.train)
     check_causality(data['y'].to_numpy(dtype=float))
     selection = json.loads((ROOT / 'results' / 'selection.json').read_text())
-    assert FINAL == selection['components'], 'solution.FINAL не совпадает с выбором по валидации'
+    assert (FINAL, GAIN) == (selection['components'], selection['gain']), 'solution.py не совпадает с выбором по валидации'
     validation = pd.read_csv(ROOT / 'validation_predictions.csv')
     assert validation.columns.tolist() == ['model', 'origin', 't', 'y_true', 'y_pred']
 
