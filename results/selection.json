@@ -6,11 +6,11 @@
   "ensembles": {
     "Ансамбль: лучшие по группам": [
       "Drift",
-      "Theta",
+      "Holt",
       "MLP L"
     ],
     "Ансамбль: лучшие ML-семейства": [
-      "Ridge L",
+      "Ridge L EWMA",
       "RF L",
       "HGB L",
       "MLP L"
@@ -18,8 +18,8 @@
     "Ансамбль: топ-3": [
       "MLP L",
       "MLP LM",
-      "MLP LMV"
+      "MLP L EWMA"
     ]
   },
-  "rank_spearman_mean": 0.46642246642246643
+  "rank_spearman_mean": 0.44120967741935485
 }

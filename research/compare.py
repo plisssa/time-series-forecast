@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 
 from features import FEATURE_SETS
-from models import GROUPS
+from models import GROUPS, SMOOTHING_ALPHA
 from research.common import BLUE, GREY, ORANGE, RESULTS, TEAL, save, series_from_args
 from validation import CUTOFFS, TUNING_FOLDS, fold_scores, summarize
 
@@ -42,9 +42,17 @@ def stability(scores):
 
 def ablation(summary):
     rows = [(f'{f} {k}', f, k, STRATEGY[f]) for f in FAMILIES for k in FEATURE_SETS]
-    rows.append(('Ridge recursive L', 'Ridge', 'L', 'recursive'))
+    rows += [(f'{f} recursive L', f, 'L', 'recursive') for f in ('Ridge', 'HGB')]
     table = pd.DataFrame(rows, columns=['model', 'Семейство', 'Признаки', 'Стратегия'])
     return table.join(summary[['R_mean', 'R_std', 'R_fold5']], on='model')
+
+
+def smoothing(summary):
+    """Исходный ряд против причинного EWMA на входе тех же моделей."""
+    pairs = [('Naive', f'EWMA α={SMOOTHING_ALPHA}'), ('Ridge L', 'Ridge L EWMA'), ('MLP L', 'MLP L EWMA')]
+    return pd.DataFrame([{'Модель': raw, 'R 1–4: исходный': summary.loc[raw, 'R_mean'],
+                          'R 1–4: EWMA': summary.loc[ewm, 'R_mean'], 'R 5: исходный': summary.loc[raw, 'R_fold5'],
+                          'R 5: EWMA': summary.loc[ewm, 'R_fold5']} for raw, ewm in pairs])
 
 
 def plot_heatmap(scores, order):
@@ -120,6 +128,7 @@ def main():
     stab.to_csv(RESULTS / 'stability.csv')
     abl = ablation(summary)
     abl.to_csv(RESULTS / 'ablation.csv', index=False)
+    smoothing(summary).to_csv(RESULTS / 'smoothing.csv', index=False)
     selection = {'model': final, 'components': members.get(final, [final]), 'ensembles': members,
                  'rank_spearman_mean': rank_corr}
     (RESULTS / 'selection.json').write_text(json.dumps(selection, ensure_ascii=False, indent=2))

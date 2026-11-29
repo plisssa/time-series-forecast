@@ -6,7 +6,7 @@
 |---|---|---|---|
 | **MLP L** (итог: 5 сетей, лаги уровня, multi-output) | **0,735** | 0,167 | 0,788 |
 | Ridge L | 0,806 | 0,130 | 0,986 |
-| Theta (лучшая классическая) | 0,988 | 0,065 | 1,044 |
+| Holt (лучшая классическая) | 0,972 | 0,142 | 1,128 |
 | Drift | 0,972 | 0,143 | 1,125 |
 | Naive | 1,000 | 0 | 1,000 |
 
@@ -46,12 +46,12 @@ python3.12 -m venv .venv
 ```bash
 .venv/bin/python -m research.audit                        # этапы 1–2: паспорт и структура
 .venv/bin/python -m research.backtest --group baseline    # этапы 3–4: baseline и сглаживание
-.venv/bin/python -m research.backtest --group classical   # этап 5: ETS, Theta, ARIMA
-.venv/bin/python -m research.backtest --group ml          # этап 6: ML и ablation
+.venv/bin/python -m research.backtest --group classical   # этап 5: ETS, Holt, Theta, ARIMA
+.venv/bin/python -m research.backtest --group ml          # этап 6: ML, стратегии, ablation
 .venv/bin/python -m research.diagnostics                  # этап 5: остатки классических моделей
 .venv/bin/python -m research.compare                      # ансамбли, выбор, устойчивость
 .venv/bin/python -m research.anomalies                    # этапы 7–8: аномалии и режимы
 .venv/bin/python -m research.uncertainty                  # этапы 8–9: интервалы
-.venv/bin/python selfcheck.py                             # раздел 8: формат, повтор, evaluate.py
+.venv/bin/python selfcheck.py                             # раздел 8: причинность, формат, повтор, evaluate.py
 ```
 

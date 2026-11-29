@@ -19,6 +19,8 @@ from features import FEATURE_SETS, grid_forecast, recursive_forecast
 
 SEED = 2026
 PERIOD_CANDIDATE = 375
+EWMA_ALPHAS = (0.5, 0.2, 0.05)
+SMOOTHING_ALPHA = 0.2  # лучший α для EWMA-naive по отсечкам 1–4
 
 
 def naive(y, horizon):
@@ -37,10 +39,11 @@ def seasonal_naive(y, horizon, period=PERIOD_CANDIDATE):
     return np.resize(y[-period:], horizon)
 
 
-def ewma_level(y, horizon, alpha):
-    """Naive от причинно сглаженного уровня (EWMA, adjust=False)."""
-    level = pd.Series(y).ewm(alpha=alpha, adjust=False).mean().iloc[-1]
-    return np.full(horizon, level)
+def smoothed(forecaster, alpha):
+    """Тот же прогноз по причинно сглаженному ряду (EWMA, adjust=False)."""
+    def forecast(y, horizon):
+        return forecaster(pd.Series(y).ewm(alpha=alpha, adjust=False).mean().to_numpy(), horizon)
+    return forecast
 
 
 def quiet(fit):
@@ -53,8 +56,8 @@ def ses(y, horizon):
     return quiet(lambda: ExponentialSmoothing(y).fit()).forecast(horizon)
 
 
-def holt_damped(y, horizon):
-    model = ExponentialSmoothing(y, trend='add', damped_trend=True)
+def holt(y, horizon, damped=False):
+    model = ExponentialSmoothing(y, trend='add', damped_trend=damped)
     return quiet(model.fit).forecast(horizon)
 
 
@@ -121,15 +124,19 @@ GROUPS = {
         'Drift': drift,
         'Mean': mean,
         'Seasonal naive 375': seasonal_naive,
-        **{f'EWMA α={a}': partial(ewma_level, alpha=a) for a in (0.5, 0.2, 0.05)},
+        **{f'EWMA α={a}': smoothed(naive, a) for a in EWMA_ALPHAS},
     },
-    'classical': {'SES': ses, 'Holt damped': holt_damped, 'Theta': theta, 'ARIMA AIC': arima},
+    'classical': {'SES': ses, 'Holt': holt, 'Holt damped': partial(holt, damped=True),
+                  'Theta': theta, 'ARIMA AIC': arima},
     'ml': {
         **{f'Ridge {k}': ml(ridge, g, 'multioutput') for k, g in FEATURE_SETS.items()},
         **{f'RF {k}': ml(forest, g, 'multioutput') for k, g in FEATURE_SETS.items()},
         **{f'HGB {k}': ml(boosting, g, 'direct') for k, g in FEATURE_SETS.items()},
         **{f'MLP {k}': mlp_bag(g) for k, g in FEATURE_SETS.items()},
         'Ridge recursive L': ml(ridge, FEATURE_SETS['L'], 'recursive'),
+        'HGB recursive L': ml(boosting, FEATURE_SETS['L'], 'recursive'),
+        'Ridge L EWMA': smoothed(ml(ridge, FEATURE_SETS['L'], 'multioutput'), SMOOTHING_ALPHA),
+        'MLP L EWMA': smoothed(mlp_bag(FEATURE_SETS['L']), SMOOTHING_ALPHA),
     },
 }
 MODELS = {name: f for group in GROUPS.values() for name, f in group.items()}

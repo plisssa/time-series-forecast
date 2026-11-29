@@ -10,6 +10,7 @@ import numpy as np
 import pandas as pd
 
 from evaluate import read_series
+from features import FEATURE_SETS, HISTORY, make_features
 from solution import FINAL
 from validation import CUTOFFS, HORIZON
 
@@ -19,6 +20,16 @@ ROOT = Path(__file__).resolve().parent
 def run(*args):
     out = subprocess.run([sys.executable, *map(str, args)], cwd=ROOT, check=True, capture_output=True, text=True)
     return out.stdout
+
+
+def check_causality(y, cutoff=CUTOFFS[0]):
+    """Изменение значений после отсечки не меняет ни одного признака до неё."""
+    changed = y.copy()
+    changed[cutoff:] += 1000
+    idx = np.arange(HISTORY - 1, cutoff)
+    assert np.array_equal(make_features(y, idx, FEATURE_SETS['LMV']),
+                          make_features(changed, idx, FEATURE_SETS['LMV'])), 'признаки зависят от будущего'
+    print(f'признаки причинны: {len(idx)} точек до отсечки {cutoff} не изменились')
 
 
 def check_format(path, first_t):
@@ -33,6 +44,7 @@ def main():
     parser.add_argument('--train', default=str(ROOT / 'data' / 'train.csv'))
     args = parser.parse_args()
     data = pd.read_csv(args.train)
+    check_causality(data['y'].to_numpy(dtype=float))
     selection = json.loads((ROOT / 'results' / 'selection.json').read_text())
     assert FINAL == selection['components'], 'solution.FINAL не совпадает с выбором по валидации'
     validation = pd.read_csv(ROOT / 'validation_predictions.csv')

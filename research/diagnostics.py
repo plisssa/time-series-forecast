@@ -21,13 +21,16 @@ def main():
     _, _, y = series_from_args(__doc__)
     arima = fit_arima(y)
     ses = quiet(ExponentialSmoothing(y).fit)
-    holt = quiet(ExponentialSmoothing(y, trend='add', damped_trend=True).fit)
+    holt = quiet(ExponentialSmoothing(y, trend='add').fit)
+    damped = quiet(ExponentialSmoothing(y, trend='add', damped_trend=True).fit)
     params = pd.DataFrame([
         {'Модель': 'ARIMA AIC', 'Параметры': f'order={arima.model.order}, trend={arima.model.trend}, '
          + ', '.join(f'{k}={v:.4f}' for k, v in zip(arima.param_names, arima.params))},
         {'Модель': 'SES', 'Параметры': f"α={ses.params['smoothing_level']:.4f}"},
-        {'Модель': 'Holt damped', 'Параметры': f"α={holt.params['smoothing_level']:.4f}, "
-         f"β={holt.params['smoothing_trend']:.4f}, φ={holt.params['damping_trend']:.4f}"},
+        {'Модель': 'Holt', 'Параметры': f"α={holt.params['smoothing_level']:.4f}, "
+         f"β={holt.params['smoothing_trend']:.4f}"},
+        {'Модель': 'Holt damped', 'Параметры': f"α={damped.params['smoothing_level']:.4f}, "
+         f"β={damped.params['smoothing_trend']:.4f}, φ={damped.params['damping_trend']:.4f}"},
     ])
     resid = np.asarray(arima.resid)[1:]
     tests = pd.DataFrame([residual_tests('ARIMA AIC', resid),
