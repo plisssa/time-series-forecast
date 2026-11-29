@@ -35,8 +35,6 @@ python3.12 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 ```
 
-Данные курса в репозиторий не входят: положите `train.csv` варианта 08 в `data/`.
-
 Итоговый прогноз (около 5 с):
 
 ```bash
