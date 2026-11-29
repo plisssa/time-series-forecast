@@ -37,13 +37,13 @@ python3.12 -m venv .venv
 
 Данные курса в репозиторий не входят: положите `train.csv` варианта 08 в `data/`.
 
-Итоговый прогноз (около 4 с):
+Итоговый прогноз (около 5 с):
 
 ```bash
 .venv/bin/python solution.py --train data/train.csv --output predictions.csv --horizon 1000
 ```
 
-Исследование целиком (около 7 минут на Apple M-серии; seed фиксированы):
+Исследование целиком (около 9 минут на Apple M-серии; seed фиксированы):
 
 ```bash
 .venv/bin/python -m research.audit                        # этапы 1–2: паспорт и структура
