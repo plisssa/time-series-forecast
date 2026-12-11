@@ -29,7 +29,8 @@ def pinball(y, q, tau):
 def main():
     _, t, y = series_from_args(__doc__)
     pred = pd.read_csv(RESULTS.parent / 'validation_predictions.csv')
-    final = json.loads((RESULTS / 'selection.json').read_text())['model']
+    selection = json.loads((RESULTS / 'selection.json').read_text())
+    final = selection['model']
     probs = sorted({p for pair in LEVELS.values() for p in pair})
     rows = []
     for window in (None, RECENT):
@@ -60,7 +61,7 @@ def main():
     ax.plot(t[-3000:], y[-3000:], color=GREY, lw=0.6, label='train')
     for level, (lo, hi) in LEVELS.items():
         ax.fill_between(future, point + q[lo], point + q[hi], color=BLUE, alpha=0.15, label=level)
-    ax.plot(future, point, color=ORANGE, lw=1.5, label=f'прогноз: {final}')
+    ax.plot(future, point, color=ORANGE, lw=1.5, label=f"прогноз: {' + '.join(selection['components'])} ×{selection['gain']}")
     ax.plot(future, np.full(HORIZON, y[-1]), color=GREY, ls='--', lw=1, label='naive')
     ax.set(xlabel='t', ylabel='y')
     ax.legend(fontsize=8, ncol=3, loc='lower left')

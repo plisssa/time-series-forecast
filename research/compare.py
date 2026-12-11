@@ -43,6 +43,14 @@ def calibrate(predictions, summary, y):
     return pd.concat([predictions, *parts], ignore_index=True), gains
 
 
+def short_name(name, members, gains):
+    """Подпись для графиков: состав и усиление вместо длинного имени правила."""
+    if name not in gains:
+        return name
+    base, gain = gains[name]
+    return ' + '.join(members.get(base, [base])) + f' ×{gain}'
+
+
 def gain_table(summary, gains):
     cell = lambda m: f"{summary.loc[m, 'R_mean']:.3f} / {summary.loc[m, 'R_fold5']:.3f}"
     bases = dict.fromkeys(name for name, _ in gains.values())
@@ -80,8 +88,9 @@ def smoothing(summary):
                           'R 5: EWMA': summary.loc[ewm, 'R_fold5']} for raw, ewm in pairs])
 
 
-def plot_heatmap(scores, order):
+def plot_heatmap(scores, order, label):
     r = scores.pivot(index='model', columns='origin', values='R').loc[list(order)]
+    r.index = [label(m) for m in r.index]
     r['среднее 1–4'] = r[list(TUNING_FOLDS)].mean(axis=1)
     fig, ax = plt.subplots(figsize=(8, 0.28 * len(r) + 1))
     ax.imshow(np.clip(r.values, 0.4, 1.6), cmap='RdYlGn_r', vmin=0.4, vmax=1.6, aspect='auto')
@@ -123,14 +132,14 @@ def plot_folds(y, predictions, final):
     save(fig, 'folds.png')
 
 
-def plot_horizon(predictions, names):
+def plot_horizon(predictions, names, label):
     tuning = predictions[predictions['origin'].isin(TUNING_FOLDS)].copy()
     tuning['bin'] = ((tuning['t'] - tuning['origin'] - 1) // 100) * 100 + 100
     tuning['ae'] = (tuning['y_true'] - tuning['y_pred']).abs()
     mae = tuning[tuning['model'].isin(names)].pivot_table(index='bin', columns='model', values='ae')
     fig, ax = plt.subplots(figsize=(7, 3))
     for name, color in zip(names, (GREY, TEAL, BLUE, ORANGE)):
-        ax.plot(mae.index, mae[name], marker='o', ms=3, color=color, label=name)
+        ax.plot(mae.index, mae[name], marker='o', ms=3, color=color, label=label(name))
     ax.set(xlabel='горизонт h (конец интервала из 100 шагов)', ylabel='MAE, отсечки 1–4')
     ax.legend(fontsize=8)
     save(fig, 'horizon.png')
@@ -161,10 +170,11 @@ def main():
                  'ensembles': members, 'rank_spearman_mean': rank_corr}
     (RESULTS / 'selection.json').write_text(json.dumps(selection, ensure_ascii=False, indent=2))
 
-    plot_heatmap(scores, shown[:22])
+    label = lambda m: short_name(m, members, gains)
+    plot_heatmap(scores, shown[:22], label)
     plot_ablation(abl)
     plot_folds(y, predictions, final)
-    plot_horizon(predictions, ['Naive', 'Drift', 'MLP L', final])
+    plot_horizon(predictions, ['Naive', 'Drift', 'MLP L', final], label)
     print(summary.round(3).to_string())
     print(abl.round(3).to_string(index=False))
     print(stab.round(3).head(12).to_string())
